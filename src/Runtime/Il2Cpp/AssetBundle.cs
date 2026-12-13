@@ -73,6 +73,7 @@ public class AssetBundle : UnityEngine.Object
     // AssetBundle.LoadFromMemory(byte[] binary)
 
     private delegate IntPtr d_LoadFromMemory(IntPtr binary, uint crc);
+    private delegate IntPtr d_LoadFromMemory_Injected(ref ManagedSpanWrapper binary, uint crc);
 
     private delegate void d_ValidateLoadFromStream(IntPtr stream);
     private delegate IntPtr d_LoadFromStream(IntPtr stream, uint crc, uint managedReadBufferSize);
@@ -80,6 +81,16 @@ public class AssetBundle : UnityEngine.Object
     [HideFromIl2Cpp]
     public static AssetBundle? LoadFromMemory(byte[] binary, uint crc = 0)
     {
+        // Try this first: on Unity 6 MelonLoader maps the legacy name to a trampoline that crashes when given a raw pointer
+        if (ICallManager.TryGetICallUnreliable<d_LoadFromMemory_Injected>(
+                out var injected,
+                "UnityEngine.AssetBundle::LoadFromMemory_Internal_Injected"))
+        {
+            IntPtr gcHandle = ManagedSpanWrapper.Invoke(binary, span => injected!.Invoke(ref span, crc));
+            IntPtr bundlePtr = gcHandle != IntPtr.Zero ? gcHandle.GetTargetPtr() : IntPtr.Zero;
+            return bundlePtr != IntPtr.Zero ? new AssetBundle(bundlePtr) : null;
+        }
+
         var il2cppArray = new Il2CppStructArray<byte>(binary);
         var ptr = ICallManager.GetICallUnreliable<d_LoadFromMemory>(
             "UnityEngine.AssetBundle::LoadFromMemory_Internal",
