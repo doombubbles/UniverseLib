@@ -122,14 +122,15 @@ namespace UniverseLib.Runtime
         /// <returns>A new Texture2D, copied from the <paramref name="source"/>.</returns>
         public static Texture2D CopyTexture(Texture source, Rect dimensions = default, int cubemapFace = 0, int dstX = 0, int dstY = 0)
         {
-            TextureFormat format = TextureFormat.ARGB32;
-            if (source.TryCast<Texture2D>() is Texture2D tex2D)
-                format = tex2D.format;
-            else if (source.TryCast<Cubemap>() is Cubemap cmap)
-                format = cmap.format;
+            if (dimensions == default)
+                dimensions = new(0, 0, source.width, source.height);
 
-            Texture2D newTex = NewTexture2D((int)dimensions.width, (int)dimensions.height, format, false);
-            newTex.filterMode = FilterMode.Point;
+            Texture2D newTex = null;
+            if (source.TryCast<Cubemap>() is Cubemap cmap)
+            {
+                newTex = NewTexture2D((int)dimensions.width, (int)dimensions.height, cmap.format, false);
+                newTex.filterMode = FilterMode.Point;
+            }
 
             return CopyTexture(source, newTex, dimensions, cubemapFace, dstX, dstY);
         }
