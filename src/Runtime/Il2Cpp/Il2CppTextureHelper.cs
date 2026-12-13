@@ -92,8 +92,16 @@ internal class Il2CppTextureHelper : TextureHelper
             CreateSpriteImpl(texture, rect, pivot, pixelsPerUnit, extrude, border);
     }
 
+    // Unity 6 added a secondaryTexture parameter to CreateSprite_Injected that the legacy delegate doesn't pass
+    private static bool IsUnity6OrNewer => isUnity6OrNewer ??=
+        int.TryParse(Application.unityVersion.Split('.')[0], out int major) && major >= 6000;
+    private static bool? isUnity6OrNewer;
+
     internal static Sprite CreateSpriteImpl(Texture texture, Rect rect, Vector2 pivot, float pixelsPerUnit, uint extrude, Vector4 border)
     {
+        if (IsUnity6OrNewer)
+            return Sprite.Create(texture.TryCast<Texture2D>(), rect, pivot, pixelsPerUnit, extrude, SpriteMeshType.Tight, border);
+
         IntPtr spritePtr = ICallManager.GetICall<d_CreateSprite>("UnityEngine.Sprite::CreateSprite_Injected")
             .Invoke(texture.ToIl2CppPointer(), ref rect, ref pivot, pixelsPerUnit, extrude, 1, ref border, false);
 
