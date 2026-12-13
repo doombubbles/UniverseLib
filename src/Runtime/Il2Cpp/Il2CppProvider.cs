@@ -37,6 +37,10 @@ namespace UniverseLib.Runtime.Il2Cpp
 
         internal delegate int d_GetRootCountInternal(int handle);
 
+        internal delegate void d_GetRootGameObjects_Injected(ref int handle, IntPtr list);
+
+        internal delegate int d_GetRootCountInternal_Injected(ref int handle);
+
         protected internal override void OnInitialize()
         {
             new Il2CppTextureHelper();
@@ -113,19 +117,33 @@ namespace UniverseLib.Runtime.Il2Cpp
             }
 
             Il2CppSystem.Collections.Generic.List<GameObject> list = new(count);
-            ICallManager.GetICall<d_GetRootGameObjects>("UnityEngine.SceneManagement.Scene::GetRootGameObjectsInternal")
-                .Invoke(scene.handle, list.Pointer);
+            int handle = scene.handle;
+            if (HasInjectedSceneICalls)
+                ICallManager.GetICall<d_GetRootGameObjects_Injected>("UnityEngine.SceneManagement.Scene::GetRootGameObjectsInternal_Injected")
+                    .Invoke(ref handle, list.Pointer);
+            else
+                ICallManager.GetICall<d_GetRootGameObjects>("UnityEngine.SceneManagement.Scene::GetRootGameObjectsInternal")
+                    .Invoke(handle, list.Pointer);
             return list.ToArray();
         }
 
         /// <inheritdoc/>
         protected internal override int Internal_GetRootCount(Scene scene) => GetRootCount(scene.handle);
 
+        // ICallManager falls back to the _Injected name on its own, which would call it with the by-value delegate
+        private static bool HasInjectedSceneICalls => hasInjectedSceneICalls ??=
+            IL2CPP.il2cpp_resolve_icall("UnityEngine.SceneManagement.Scene::GetRootCountInternal_Injected") != IntPtr.Zero;
+        private static bool? hasInjectedSceneICalls;
+
         /// <summary>
         /// Gets the <see cref="Scene.rootCount"/> for the provided scene handle.
         /// </summary>
         protected internal static int GetRootCount(int sceneHandle)
         {
+            if (HasInjectedSceneICalls)
+                return ICallManager.GetICall<d_GetRootCountInternal_Injected>("UnityEngine.SceneManagement.Scene::GetRootCountInternal_Injected")
+                    .Invoke(ref sceneHandle);
+
             return ICallManager.GetICall<d_GetRootCountInternal>("UnityEngine.SceneManagement.Scene::GetRootCountInternal")
                    .Invoke(sceneHandle);
         }
